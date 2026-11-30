@@ -35,6 +35,8 @@ jobs:
         run: ./gradlew :composeApp:assembleRelease :composeApp:bundleRelease --no-daemon
 
       - name: Debug-sign release APK for sideload
+        env:
+          RADIOSHED_DEBUG_KEYSTORE: ${{ secrets.RADIOSHED_DEBUG_KEYSTORE }}
         run: |
           VERSION=$(grep '^versionMajor=' version.properties | cut -d= -f2).$(grep '^versionMinor=' version.properties | cut -d= -f2).$(grep '^versionPatch=' version.properties | cut -d= -f2)
           IN=composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk
@@ -51,15 +53,16 @@ jobs:
             exit 1
           fi
 
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          # Same keystore on every release. A new certificate makes Android
+          # reject the upgrade until the old app is uninstalled, which deletes
+          # the on-device library. The secret is the base64 of the long-lived
+          # sideload keystore (alias androiddebugkey, storepass android).
+          if [ -z "${RADIOSHED_DEBUG_KEYSTORE}" ]; then
+            echo "::error::RADIOSHED_DEBUG_KEYSTORE is not set. Refusing to generate a new keystore."
+            exit 1
+          fi
+          printf '%s' "$RADIOSHED_DEBUG_KEYSTORE" | base64 -d > debug.keystore
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey | grep -F 'SHA-256'
 
           "$ZIPALIGN" -f 4 "$IN" "$ALIGNED"
           "$APKSIGNER" sign \
@@ -69,6 +72,7 @@ jobs:
             --out "$OUT" \
             "$ALIGNED"
           "$APKSIGNER" verify "$OUT"
+          rm -f debug.keystore "$ALIGNED"
           mv "$AAB_IN" "$AAB_OUT"
 
       - name: Upload Android artifacts
