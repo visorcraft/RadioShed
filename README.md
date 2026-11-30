@@ -128,7 +128,7 @@ Without it, the app still launches, but playback is unavailable.
 
 Grab a prebuilt package from the [**Releases**](https://github.com/visorcraft/RadioShed/releases/latest)
 page, or build your own from the repository root. The current release,
-[**RadioShed 1.11.1**](https://github.com/visorcraft/RadioShed/releases/tag/v1.11.1),
+[**RadioShed 1.11.2**](https://github.com/visorcraft/RadioShed/releases/tag/v1.11.2),
 includes a signed Android APK, a Linux AppImage, and a `.deb` package.
 
 | Target | Command |
